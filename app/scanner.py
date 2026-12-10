@@ -39,7 +39,7 @@ def resolve_vendor(mac: str) -> str:
 
 def scan_network(subnet: str | None = None) -> list[dict]:
     """Run an ARP sweep and return all active devices as dicts."""
-    target = subnet or get_subnet()
+    target = subnet or get_network()[0]
     answered, _ = scapy.arping(target, timeout=2, verbose=0)
 
     devices = []
