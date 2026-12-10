@@ -7,7 +7,6 @@
 ![HTMX](https://img.shields.io/badge/HTMX-2.0-3366CC?style=flat-square)
 ![Discord](https://img.shields.io/badge/Discord-Alert_Bot-5865F2?style=flat-square&logo=discord&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
-![Platform](https://img.shields.io/badge/Platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black)
 
 A simple, self-hosted home Wi-Fi monitor built for Linux. **LAN Watchdog** keeps an eye on every phone, laptop, and smart device connected to your network, messages you on Discord if an unrecognized device joins, and helps you quickly see whether slow internet is caused by your home router or your internet provider.
 
