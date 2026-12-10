@@ -1,9 +1,11 @@
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 from app.scanner import scan_network
 
-DB_PATH = Path(__file__).resolve().parent.parent / "lan_tracker.db"
+BASE_DIR = Path(__file__).resolve().parent.parent
+DB_PATH = Path(os.getenv("LAN_TRACKER_DB") or BASE_DIR / "lan_tracker.db")
 
 
 def get_connection() -> sqlite3.Connection:

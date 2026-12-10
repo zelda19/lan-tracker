@@ -6,6 +6,7 @@
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?style=flat-square&logo=sqlite&logoColor=white)
 ![HTMX](https://img.shields.io/badge/HTMX-2.0-3366CC?style=flat-square)
 ![Discord](https://img.shields.io/badge/Discord-Alert_Bot-5865F2?style=flat-square&logo=discord&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black)
 
 A simple, self-hosted home Wi-Fi monitor built for Linux. **LAN Watchdog** keeps an eye on every phone, laptop, and smart device connected to your network, messages you on Discord if an unrecognized device joins, and helps you quickly see whether slow internet is caused by your home router or your internet provider.
@@ -58,6 +59,10 @@ lan-tracker/
 │   ├── index.html            # Main dark-mode dashboard page
 │   └── partials/
 │       └── device_row.html   # Updates individual device rows when you click Save
+├── Dockerfile                # Builds the app image
+├── compose.yaml              # Runs the web + scanner services
+├── .dockerignore
+├── .env.example              # Documents the optional settings
 ├── .gitignore
 └── requirements.txt
 ```
@@ -73,6 +78,7 @@ lan-tracker/
 | **Storage** | SQLite | Stores your device names, trusted list, and activity history in one local file |
 | **Web Dashboard** | FastAPI, Jinja2, HTMX | Runs the local browser interface with instant, no-reload updates |
 | **Notifications** | `httpx`, `python-dotenv` | Delivers alert cards to Discord and keeps your webhook link private |
+| **Packaging** | Docker, Compose | Runs the scanner and dashboard as two least-privilege containers |
 
 ---
 
@@ -81,52 +87,66 @@ lan-tracker/
 ### What you need
 
 - A Linux computer connected to your home Wi-Fi
-- Python 3.11 or newer
-- Administrator (`sudo`) access (needed so the scanner can inspect local network traffic)
+- Docker with the Compose plugin
 - A Discord channel webhook link
 
 ### Installation
 
-1. **Download the project and set up its Python environment:**
+1. **Download the project:**
 
    ```bash
    git clone https://github.com/zelda19/lan-tracker.git
    cd lan-tracker
-   python -m venv .venv
-   .venv/bin/pip install -r requirements.txt
    ```
 
-2. **Save your Discord webhook link:**
-
-   Create a private `.env` file in the main project folder and lock it so only your user account can read it:
+2. **Save your Discord webhook link** in a private `.env` file, and lock it so only your user account can read it:
 
    ```bash
    echo 'DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/your-id/your-token' > .env
    chmod 600 .env
    ```
 
-### Running LAN Watchdog
+   `.env.example` lists the optional settings: `LAN_TRACKER_INTERVAL_SECONDS`, `LAN_TRACKER_HOME_SUBNET`, `LAN_TRACKER_SUBNET`, `LAN_TRACKER_DB`.
 
-Open two terminal windows inside the `lan-tracker` folder:
+### Run it
 
-1. **Start the background network scanner:**
+```bash
+docker compose up -d --build
+```
 
-   ```bash
-   sudo .venv/bin/python -m app.watchdog
-   ```
+Open **`http://127.0.0.1:8000`**. Day-to-day commands:
 
-2. **Start the web dashboard:**
+```bash
+docker compose logs -f scanner   # live scan output
+docker compose ps                # both services should say Up
+docker compose down              # stop, keeping your data
+docker compose up -d --build     # rebuild after changing code
+```
 
-   ```bash
-   .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
+The stack is two containers from one image: `web` (dashboard) and `scanner` (ARP sweep + ping). Both use host networking so the scanner can see your real LAN; only the scanner is granted `NET_RAW`. Device history lives in the `lan_data` Docker volume, so `docker compose down` is safe and `docker compose down -v` is not.
 
-3. Open **`http://127.0.0.1:8000`** in your web browser to view connected devices, label trusted hardware, and check your network speed.
+By default the scanner skips any network that doesn't match `LAN_TRACKER_HOME_SUBNET`, so taking the laptop to a café or campus won't scan strangers' devices.
+
+### Running without Docker (development)
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt
+sudo .venv/bin/python -m app.watchdog        # terminal 1
+.venv/bin/uvicorn app.main:app --port 8000   # terminal 2
+```
+
+### Build notes learned the hard way
+
+- Debian slim needs `iproute2`, `iputils-ping`, and `libpcap0.8t64` — scapy's ARP filter fails without libpcap.
+- `mac-vendor-lookup` writes to `~/.cache`; the Dockerfile creates it and bakes the OUI list for offline use.
+- `LAN_TRACKER_DB` must point into the writable volume (`/data/lan_tracker.db`); the image filesystem is read-only.
 
 ---
 
 ## Privacy and safety
 
 - **Private to your computer:** The web dashboard only listens on `127.0.0.1` (localhost), meaning other people connected to your Wi-Fi cannot open or edit your dashboard.
+- **Least privilege:** the containers drop all Linux capabilities; only the scanner is granted `NET_RAW` (needed for ARP). The dashboard cannot scan or open raw sockets.
 - **Safe data handling:** All database queries and form inputs are safely sanitized to prevent tampering.
 - **Secrets stay local:** Your `.env` file (containing your Discord webhook link) and local database files (`lan_tracker.db*`) are excluded from Git so private network details are never uploaded publicly.

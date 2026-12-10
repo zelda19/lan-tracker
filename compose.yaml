@@ -1,0 +1,54 @@
+services:
+  web:
+    build: .
+    image: lan-tracker:latest
+    command: uvicorn app.main:app --host 127.0.0.1 --port 8000
+    network_mode: host
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - lan_data:/data
+    env_file: .env
+    environment:
+      TZ: Asia/Manila
+      LAN_TRACKER_DB: /data/lan_tracker.db
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  scanner:
+    image: lan-tracker:latest
+    command: python -m app.watchdog
+    network_mode: host
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    # ARP sweeps need a raw socket; everything else stays dropped.
+    cap_add:
+      - NET_RAW
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - lan_data:/data
+    env_file: .env
+    environment:
+      TZ: Asia/Manila
+      LAN_TRACKER_DB: /data/lan_tracker.db
+      LAN_TRACKER_HOME_SUBNET: 192.168.100.0/24
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  lan_data:
