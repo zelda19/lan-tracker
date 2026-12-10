@@ -1,0 +1,31 @@
+<tr id="row-{{ d.mac | replace(':', '-') }}">
+  <td>
+    {% if d.is_online %}
+      <span class="badge online">Online</span>
+    {% else %}
+      <span class="badge offline">Offline</span>
+    {% endif %}
+  </td>
+  <td><code>{{ d.ip }}</code></td>
+  <td>
+    <code>{{ d.mac }}</code>
+    <div class="muted">{{ d.vendor or "Unknown Vendor" }}</div>
+  </td>
+  <td>
+    <form class="inline-form"
+          hx-post="/devices/{{ d.mac }}"
+          hx-target="closest tr"
+          hx-swap="outerHTML">
+      <input type="text"
+             name="label"
+             value="{{ d.label or '' }}"
+             placeholder="Device name...">
+      <label class="checkbox">
+        <input type="checkbox" name="is_known" value="true" {% if d.is_known %}checked{% endif %}>
+        Trusted
+      </label>
+      <button type="submit">Save</button>
+    </form>
+  </td>
+  <td class="muted">{{ d.last_seen }}</td>
+</tr>

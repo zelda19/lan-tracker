@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LAN Watchdog</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181b23;
+      --border: #2a2f3d;
+      --text: #e6e8ee;
+      --muted: #8b92a5;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+    }
+    .stat-card span { color: var(--muted); font-size: 0.85rem; }
+    .stat-card strong { display: block; font-size: 1.6rem; margin-top: 0.25rem; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      margin-bottom: 1.5rem;
+    }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    code { font-family: ui-monospace, monospace; font-size: 0.9rem; }
+    .muted { color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; }
+    .badge {
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge.online { background: rgba(16, 185, 129, 0.15); color: var(--green); }
+    .badge.offline { background: rgba(239, 68, 68, 0.15); color: var(--red); }
+    .inline-form { display: flex; gap: 0.5rem; align-items: center; }
+    input[type="text"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.4rem 0.6rem;
+      border-radius: 6px;
+      width: 170px;
+    }
+    .checkbox {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    button, .btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 0.42rem 0.8rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { opacity: 0.9; }
+    .events { padding: 1rem 1.25rem; }
+    .events h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+    .event-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .event-item:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>LAN Watchdog</h1>
+      <a href="/" class="btn">Refresh</a>
+    </header>
+
+    <div class="stats">
+      <div class="stat-card"><span>Total Tracked</span><strong>{{ stats.total }}</strong></div>
+      <div class="stat-card"><span>Online Now</span><strong>{{ stats.online }}</strong></div>
+      <div class="stat-card"><span>Untrusted / Unknown</span><strong>{{ stats.unknown }}</strong></div>
+      <div class="stat-card">
+        <span>Router{% if health and health.Gateway %} ({{ health.Gateway.target }}){% endif %}</span>
+        <strong>
+          {% if health and health.Gateway and health.Gateway.latency_ms is not none %}
+            {{ health.Gateway.latency_ms }} ms
+          {% else %}
+            —
+          {% endif %}
+        </strong>
+        <div class="muted">{{ health.Gateway.packet_loss if (health and health.Gateway) else 0 }}% packet loss</div>
+      </div>
+      <div class="stat-card">
+        <span>Internet (1.1.1.1)</span>
+        <strong>
+          {% if health and health.Internet and health.Internet.latency_ms is not none %}
+            {{ health.Internet.latency_ms }} ms
+          {% else %}
+            —
+          {% endif %}
+        </strong>
+        <div class="muted">{{ health.Internet.packet_loss if (health and health.Internet) else 0 }}% packet loss</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>IP</th>
+            <th>MAC & Vendor</th>
+            <th>Label & Trust</th>
+            <th>Last Seen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in devices %}
+            {% include "partials/device_row.html" %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel events">
+      <h2>Recent Activity</h2>
+      {% for e in events %}
+        <div class="event-item">
+          <div>
+            <strong>{{ e.event_type }}</strong> —
+            {{ e.label or e.mac }} (<code>{{ e.ip }}</code>)
+          </div>
+          <span class="muted">{{ e.timestamp }}</span>
+        </div>
+      {% else %}
+        <p class="muted">No events logged yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</body>
+</html>
