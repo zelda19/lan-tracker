@@ -130,3 +130,11 @@ Open two terminal windows inside the `lan-tracker` folder:
 - **Private to your computer:** The web dashboard only listens on `127.0.0.1` (localhost), meaning other people connected to your Wi-Fi cannot open or edit your dashboard.
 - **Safe data handling:** All database queries and form inputs are safely sanitized to prevent tampering.
 - **Secrets stay local:** Your `.env` file (containing your Discord webhook link) and local database files (`lan_tracker.db*`) are excluded from Git so private network details are never uploaded publicly.
+
+---
+
+## Notes for contributors
+
+- `os.getenv()` takes the variable *name*, not its value; passing the webhook URL as the first argument silently yields `""`.
+- `*.db` in `.gitignore` does not match SQLite's `*.db-wal` / `*.db-shm`; both are ignored explicitly here.
+- Running the scanner with `sudo` leaves SQLite and `__pycache__` owned by root. Prefer `sudo setcap cap_net_raw+eip .venv/bin/python`, or the dashboard will fail with "attempt to write a readonly database".
