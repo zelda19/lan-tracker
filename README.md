@@ -22,6 +22,7 @@ A simple, self-hosted home Wi-Fi monitor built for Linux. **LAN Watchdog** keeps
 - **Instant Discord alerts:** Sends a notification card straight to your Discord server the moment a brand-new, unknown device connects to your Wi-Fi.
 - **Smart online/offline tracking:** Waits through three missed checks before marking a sleeping phone as offline, while keeping a clean timeline of when devices join or leave.
 - **Easy web control panel:** Includes a dark-mode dashboard in your browser where you can view who is online, name your family's devices (like *"Mama's Phone"*), and mark them as trusted without reloading the page.
+- **Daily briefing at 10pm:** One Discord summary with the online count, router/internet health, and any devices that still need a name — so you can review the house network before bed without opening the dashboard.
 - **Wi-Fi vs. internet lag check:** Tests response time and dropped connections to both your home router and the outside internet every minute, so you can tell right away if lag is a local Wi-Fi issue or an ISP problem.
 
 ---

@@ -1,8 +1,8 @@
 import os
 import time
 from datetime import datetime
-from app.alerts import send_unknown_device_alert
-from app.db import process_scan, save_health_check
+from app.alerts import send_morning_brief, send_unknown_device_alert
+from app.db import get_all_devices, get_latest_health, process_scan, save_health_check
 from app.health import ping_host
 from app.scanner import get_network, scan_network
 
@@ -12,6 +12,8 @@ EXTERNAL_IP = os.getenv("LAN_TRACKER_EXTERNAL_IP") or "1.1.1.1"
 # (and alerting about) strangers' devices on a café or campus LAN.
 HOME_SUBNET = os.getenv("LAN_TRACKER_HOME_SUBNET") or ""
 SUBNET_OVERRIDE = os.getenv("LAN_TRACKER_SUBNET") or ""
+BRIEF_TIME = os.getenv("LAN_TRACKER_BRIEF_TIME") or "22:00"  # HH:MM, local time
+_brief_sent_on: str | None = None
 
 
 def run_watchdog() -> None:
@@ -35,10 +37,27 @@ def run_watchdog() -> None:
             except Exception as exc:
                 print(f"[ERROR] scan cycle failed: {exc}")
 
+            _maybe_brief()
+
             # Subtract the work time so the cadence stays at SCAN_INTERVAL.
             time.sleep(max(0, SCAN_INTERVAL - (time.monotonic() - started)))
     except KeyboardInterrupt:
         print("\nWatchdog stopped cleanly.")
+
+
+def _maybe_brief() -> None:
+    """Send one daily summary at or after BRIEF_TIME.
+
+    shortcut: the "already sent" flag is in memory, so restarting the container
+    after BRIEF_TIME sends one extra brief that day.
+    """
+    global _brief_sent_on
+    now = datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    if _brief_sent_on == today or now.strftime("%H:%M") < BRIEF_TIME:
+        return
+    send_morning_brief(get_all_devices(), get_latest_health())
+    _brief_sent_on = today
 
 
 def _cycle(subnet: str, gateway: str) -> None:

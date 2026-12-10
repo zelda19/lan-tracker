@@ -44,6 +44,7 @@ services:
       TZ: Asia/Manila
       LAN_TRACKER_DB: /data/lan_tracker.db
       LAN_TRACKER_HOME_SUBNET: 192.168.100.0/24
+      LAN_TRACKER_BRIEF_TIME: "22:00"
     restart: unless-stopped
     logging:
       options:
